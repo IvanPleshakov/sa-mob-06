@@ -1,0 +1,67 @@
+@startuml
+!pragma layout smetana
+skinparam nodesep 80
+skinparam ranksep 90
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam defaultFontStyle plain
+skinparam classFontStyle plain
+skinparam classAttributeFontStyle plain
+skinparam rectangleFontStyle plain
+skinparam packageFontStyle plain
+skinparam ArrowFontSize 13
+skinparam sequenceParticipantFontStyle plain
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupHeaderFontStyle plain
+hide footbox
+skinparam maxMessageSize 200
+participant "Приложение" as M
+participant "API" as A
+participant "Фото" as P
+participant "Геозоны" as G
+database "БД" as D
+participant "Обработчик" as J
+participant "Внешние системы" as E
+M -> M : показать цель обработки\nполучить согласие: consent_version, consented_at
+M -> M : получить GPS до загрузки\nlat, lon, accuracy_m, measured_at
+M -> A : sync: POST /finish-requests\ntrip_id, idempotency_key, consent_version, consented_at,\nlat, lon, accuracy_m, measured_at
+A -> D : sync: проверить владельца поездки\nнайти или создать request_id\nсохранить согласие и GPS
+A -> P : sync: получить ссылку PUT\nphoto_id, expires_at
+A --> M : request_id, upload_url
+M -> P : sync: PUT фото
+M -> A : sync: POST /finish-requests/{id}/confirm\nphoto_id
+A -> P : sync: HEAD photo_id\nтип, размер, факт загрузки
+A -> P : sync: GET photo_id\nбайты файла
+A -> A : проверить формат и декодирование\nизображения
+alt фото отсутствует или повреждено
+A --> M : повторить загрузку\nзапрос сохранён, поездка не завершена
+else фото принято
+A -> G : sync: lat, lon, accuracy_m, measured_at
+G --> A : zone_id, zone_version, allowed / uncertain / forbidden
+A -> D : sync: транзакция\nphoto_id, accepted_at, pending_check, аудит, outbox
+A --> M : принято, идёт завершение\nrequest_id, статус тарификации
+newpage
+loop до подтверждения, с паузами и контролем срока
+J -> D : batch: забрать команды outbox
+J -> E : async: hold_vehicle\nrequest_id, vehicle_id, version
+E --> J : подтверждение или повторяемая ошибка
+J -> E : async: stop_billing\nrequest_id, trip_id, accepted_at
+E --> J : подтверждение или повторяемая ошибка
+J -> D : sync: сохранить подтверждения
+end
+alt зона разрешена, все подтверждения получены
+J -> D : sync: decision(photo_id), accepted, аудит\noutbox: make_available
+J -> E : async: make_available\nrequest_id, vehicle_id, version
+E --> J : подтверждение
+J -> D : sync: completed
+else зона не подтверждена или геозоны недоступны
+J -> D : sync: review_case(photo_id), manual_review\nтранспорт заблокирован
+end
+M -> A : sync: GET /finish-requests/{id}
+A -> D : sync: статус, причина, billing_state
+A --> M : completed или manual_review\nпри сбое тарификации: processing
+end
+
+@enduml

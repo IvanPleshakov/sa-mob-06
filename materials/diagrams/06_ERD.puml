@@ -1,0 +1,100 @@
+@startuml
+!pragma layout smetana
+skinparam nodesep 80
+skinparam ranksep 90
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam defaultFontStyle plain
+skinparam classFontStyle plain
+skinparam classAttributeFontStyle plain
+skinparam rectangleFontStyle plain
+skinparam packageFontStyle plain
+skinparam ArrowFontSize 13
+skinparam sequenceParticipantFontStyle plain
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupHeaderFontStyle plain
+hide footbox
+hide circle
+hide methods
+entity "finish_request" as R {
+* request_id : uuid (PK)
+--
+* trip_id : uuid (UNIQUE)
+* user_id : uuid
+* vehicle_id : uuid
+* idempotency_key : varchar(64)
+* status : varchar(24)
+accepted_at : timestamptz
+* version : integer
+consent_version : varchar(32)
+consented_at : timestamptz
+}
+entity "parking_evidence" as P {
+* photo_id : uuid (PK)
+--
+* request_id : uuid (FK)
+* object_key : varchar(255)
+* lat : decimal(9,6)
+* lon : decimal(9,6)
+* accuracy_m : decimal(8,2)
+* measured_at : timestamptz
+zone_id : uuid
+zone_version : varchar(32)
+zone_result : varchar(16)
+expires_at : timestamptz
+}
+entity "review_case" as C {
+* case_id : uuid (PK)
+--
+* request_id : uuid (FK, UNIQUE)
+photo_id : uuid (FK, SET NULL)
+assigned_operator_id : uuid
+* state : varchar(24)
+* reason_code : varchar(64)
+}
+entity "decision" as V {
+* decision_id : uuid (PK)
+--
+* request_id : uuid (FK)
+photo_id : uuid (FK, SET NULL)
+actor_id : uuid
+* actor_type : varchar(16)
+* result : varchar(24)
+* reason_code : varchar(64)
+* decided_at : timestamptz
+}
+entity "outbox_command" as O {
+* command_id : uuid (PK)
+--
+* request_id : uuid (FK)
+* target : varchar(32)
+* command_type : varchar(32)
+* version : integer
+* payload : jsonb
+* state : varchar(24)
+* attempts : integer
+next_attempt_at : timestamptz
+ack_at : timestamptz
+}
+entity "audit_event" as A {
+* event_id : uuid (PK)
+--
+* request_id : uuid (FK)
+* actor_id : uuid
+* object_type : varchar(32)
+* object_id : uuid
+* action : varchar(64)
+* outcome : varchar(24)
+* happened_at : timestamptz
+}
+R ||--o{ P : материалы
+R ||--o| C : ручная проверка
+R ||--o{ V : история решений
+R ||--o{ O : внешние команды
+R ||--o{ A : журнал доступа
+P |o--o{ V : проверенный снимок
+P |o--o| C : снимок случая
+
+@enduml

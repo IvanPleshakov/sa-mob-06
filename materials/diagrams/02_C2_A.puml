@@ -1,0 +1,43 @@
+@startuml
+!pragma layout smetana
+skinparam nodesep 80
+skinparam ranksep 90
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam defaultFontStyle plain
+skinparam classFontStyle plain
+skinparam classAttributeFontStyle plain
+skinparam rectangleFontStyle plain
+skinparam packageFontStyle plain
+skinparam ArrowFontSize 13
+skinparam sequenceParticipantFontStyle plain
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupHeaderFontStyle plain
+hide footbox
+top to bottom direction
+rectangle "Мобильное приложение" as M
+rectangle "Кабинет оператора\nи поддержки" as W
+package "Контроль завершения поездки" {
+rectangle "API завершения\nПрава, проверки, решения" as A
+database "БД\nЗапросы, решения, аудит, outbox" as D
+rectangle "Фоновый обработчик\nПовторы внешних команд" as J
+folder "Закрытое фотохранилище" as P
+}
+rectangle "Геозоны" as G
+rectangle "Тарификация" as T
+rectangle "Управление транспортом" as F
+rectangle "Сервис входа" as I
+M --> A : sync
+M --> P : sync
+W --> A : sync
+A --> I : sync
+A --> G : sync
+A --> P : sync
+A --> D : sync
+J --> D : batch
+J --> T : async
+J --> F : async
+
+@enduml

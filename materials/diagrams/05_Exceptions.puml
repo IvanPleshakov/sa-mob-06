@@ -1,0 +1,47 @@
+@startuml
+!pragma layout smetana
+skinparam nodesep 80
+skinparam ranksep 90
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam defaultFontStyle plain
+skinparam classFontStyle plain
+skinparam classAttributeFontStyle plain
+skinparam rectangleFontStyle plain
+skinparam packageFontStyle plain
+skinparam ArrowFontSize 13
+skinparam sequenceParticipantFontStyle plain
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupHeaderFontStyle plain
+hide footbox
+skinparam maxMessageSize 200
+actor "Оператор" as O
+participant "API" as A
+database "БД" as D
+participant "Фото" as P
+participant "Обработчик" as J
+participant "Транспорт" as F
+O -> A : manual через sync: открыть case_id
+A -> D : sync: назначение, роль, статус
+alt нет права или назначение другому оператору
+A --> O : отказ в доступе, событие аудита
+else доступ разрешён
+A -> P : sync: короткая ссылка GET photo_id
+A -> D : sync: аудит просмотра\nobject_type, object_id=photo_id
+A --> O : фото, координаты, причина проверки
+O -> A : manual через sync: decision, reason, photo_id, version
+A -> D : sync: сверить version и photo_id случая\nсохранить decision(photo_id), аудит и outbox
+alt парковка подтверждена
+J -> D : batch: команда доступности
+J -> F : async: make_available(request_id, version)
+F --> J : подтверждение
+J -> D : sync: completed
+else парковка нарушает правила
+A -> D : sync: rejected, transport_hold=true\nзадача операционной команде
+A --> O : требуется исправление парковки\nтарификация автоматически не возобновляется
+end
+end
+
+@enduml

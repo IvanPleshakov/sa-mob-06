@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+skinparam nodesep 80
+skinparam ranksep 90
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam defaultFontStyle plain
+skinparam classFontStyle plain
+skinparam classAttributeFontStyle plain
+skinparam rectangleFontStyle plain
+skinparam packageFontStyle plain
+skinparam ArrowFontSize 13
+skinparam sequenceParticipantFontStyle plain
+skinparam sequenceGroupFontStyle plain
+skinparam sequenceGroupHeaderFontStyle plain
+hide footbox
+top to bottom direction
+actor "Пользователь" as U
+actor "Оператор" as O
+actor "Поддержка" as H
+rectangle "Контроль завершения поездки\nПриложение и проверка парковки" as S
+rectangle "Геозоны" as G
+rectangle "Тарификация" as T
+rectangle "Управление транспортом" as F
+rectangle "Корпоративный вход и роли" as I
+U --> S : sync
+O --> S : manual
+H --> S : sync
+S --> G : sync
+S --> T : async
+S --> F : async
+S --> I : sync
+
+@enduml
